@@ -3,3 +3,8 @@ Download and run the Visual C++ 2015–2022 Redistributable (x64) (vc_redist.x64
 
 2.
 Go on groq api official website and paste your own api key in File "server.py" at line #62
+
+3.
+Open Command Prompt and paste and run this code to intall requirements :
+
+pip install PyQt6 PyQt6-WebEngine groq ddgs wikipedia SpeechRecognition pyaudio pyttsx3 edge-tts pygame psutil pyautogui pyperclip pycaw comtypes pynput numpy requests pillow pypdf
