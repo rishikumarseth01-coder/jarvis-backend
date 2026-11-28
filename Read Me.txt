@@ -1,12 +1,5 @@
 1.
-Download and run the Visual C++ 2015–2022 Redistributable (x64) (vc_redist.x64.exe) on the second machine from Microsoft's official site.
+Download and run the Visual C++ 2015–2022 Redistributable (x64) (vc_redist.x64.exe) from Microsoft's official site.
 
 2.
-Go to Windows Settings → Privacy & security → Microphone. Ensure Microphone access is toggled On.
-
-3.
-Press Win + R, type sysdm.cpl, and press Enter.
-
-Go to the Advanced tab and click Environment Variables.
-
-Under User variables, add variable name GROQ_API_KEY and paste your key as the value.
+Go on groq api official website and paste your own api key in File "server.py" at line #62
