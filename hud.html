@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>JARVIS Interface</title>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  
+  :root {
+    --cyan: #4fe8ff;
+    --cyan-dim: rgba(79, 232, 255, 0.25);
+    --cyan-glow: rgba(79, 232, 255, 0.6);
+    --border-color: rgba(79, 232, 255, 0.4);
+    --bg-panel: rgba(2, 10, 18, 0.85);
+    --active-color: #4fe8ff;
+    --pinned-color: #ffd700;
+    --red-glow: rgba(255, 45, 85, 0.8);
+    --red-core: #ff2a55;
+  }
+
+  body {
+    background: transparent;
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Consolas', 'Courier New', monospace;
+    cursor: default;
+    color: var(--cyan);
+  }
+
+  .hud-container {
+    position: relative;
+    width: 1000px;
+    height: 620px;
+    background: radial-gradient(circle at center, rgba(10, 32, 45, 0.65) 0%, rgba(1, 6, 12, 0.95) 85%);
+    border: 1px solid rgba(79, 232, 255, 0.15);
+    box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.9), 0 0 25px rgba(79, 232, 255, 0.2);
+    overflow: hidden;
+  }
+
+  /* MINI ARC-REACTOR MODE */
+  body.mini-mode .hud-container {
+    width: 220px !important;
+    height: 220px !important;
+    border-radius: 50% !important;
+    border: 2px solid var(--cyan) !important;
+    box-shadow: 0 0 30px rgba(79, 232, 255, 0.5), inset 0 0 20px rgba(79, 232, 255, 0.4) !important;
+  }
+  body.mini-mode .panel-box,
+  body.mini-mode .top-center-header,
+  body.mini-mode .top-right-block,
+  body.mini-mode .search-dock-container,
+  body.mini-mode .bottom-ticker,
+  body.mini-mode #terminal-drawer,
+  body.mini-mode #panel-chat-history {
+    display: none !important;
+  }
+  body.mini-mode .center-hud {
+    top: 50% !important;
+    left: 50% !important;
+    transform: translate(-50%, -50%) scale(0.48) !important;
+    pointer-events: auto !important;
+  }
+  body.mini-mode .hud-core {
+    cursor: move !important;
+  }
+
+  .hud-container.coding-active {
+    box-shadow: inset 0 0 60px rgba(255, 255, 255, 0.08), 0 0 30px rgba(255, 255, 255, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+  }
+
+  .hud-container::before {
+    content: " ";
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px, rgba(0, 20, 30, 0.25) 3px);
+    pointer-events: none;
+    z-index: 40;
+  }
+
+  .panel-box {
+    position: absolute;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    padding: 10px 12px;
+    font-size: 11px;
+    letter-spacing: 1px;
+    box-shadow: inset 0 0 10px rgba(79, 232, 255, 0.1);
+    z-index: 20;
+  }
+  .panel-box::before {
+    content: '';
+    position: absolute;
+    top: -3px; left: -3px; width: 6px; height: 6px;
+    border-top: 2px solid var(--cyan);
+    border-left: 2px solid var(--cyan);
+  }
+  .panel-box::after {
+    content: '';
+    position: absolute;
+    bottom: -3px; right: -3px; width: 6px; height: 6px;
+    border-bottom: 2px solid var(--cyan);
+    border-right: 2px solid var(--cyan);
+  }
+
+  .top-center-header {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    z-index: 20;
+  }
+  .system-title {
+    font-size: 16px;
+    letter-spacing: 10px;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 0 10px var(--cyan);
+  }
+  .system-subtitle {
+    font-size: 7.5px;
+    letter-spacing: 2.5px;
+    color: var(--cyan-glow);
+    margin-top: 2px;
+  }
+
+  .media-pill {
+    margin-top: 5px;
+    background: rgba(0, 230, 118, 0.08);
+    border: 1px solid rgba(0, 230, 118, 0.35);
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 8px;
+    letter-spacing: 1.5px;
+    color: #00e676;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .panel-system {
+    top: 20px;
+    left: 20px;
+    width: 215px;
+  }
+  .panel-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4px;
+    font-size: 10px;
+  }
+  .panel-row .label { color: #8ba8b7; }
+  .panel-row .val { color: #fff; font-weight: bold; }
+  .panel-row .highlight { color: #ffb74d; }
+
+  #panel-chat-history {
+    top: 195px;
+    left: 20px;
+    width: 215px;
+    height: 190px;
+    display: flex;
+    flex-direction: column;
+  }
+  .chat-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-right: 2px;
+  }
+  .chat-item {
+    background: rgba(4, 18, 30, 0.7);
+    border: 1px solid rgba(79, 232, 255, 0.2);
+    border-radius: 3px;
+    padding: 4px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 8.5px;
+    color: #b5d5e2;
+    transition: 0.2s;
+  }
+  .chat-item.pinned {
+    border-color: var(--pinned-color);
+    background: rgba(255, 215, 0, 0.08);
+  }
+  .chat-item-text {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    max-width: 140px;
+    cursor: default;
+  }
+  .chat-actions {
+    display: flex;
+    gap: 4px;
+  }
+  .chat-btn-action {
+    background: none;
+    border: none;
+    color: #799aab;
+    cursor: pointer;
+    font-size: 9px;
+  }
+  .chat-btn-action:hover { color: #fff; }
+  .chat-btn-action.pin.active { color: var(--pinned-color); }
+
+  .top-right-block {
+    position: absolute;
+    top: 15px;
+    right: 25px;
+    text-align: right;
+    z-index: 20;
+  }
+  .clock-display {
+    font-size: 32px;
+    color: #fff;
+    font-weight: 300;
+    letter-spacing: 2px;
+    text-shadow: 0 0 10px var(--cyan);
+  }
+  .clock-display span { font-size: 14px; margin-left: 4px; }
+  .date-loc {
+    font-size: 9px;
+    color: #8ba8b7;
+    letter-spacing: 1.5px;
+    margin-top: 2px;
+  }
+
+  #terminal-drawer {
+    position: absolute;
+    top: 105px;
+    right: 25px;
+    width: 265px;
+    height: 220px;
+    background: rgba(1, 10, 18, 0.88);
+    border: 1px solid rgba(79, 232, 255, 0.35);
+    border-radius: 4px;
+    z-index: 25;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.8), 0 0 12px rgba(0, 240, 255, 0.15);
+    backdrop-filter: blur(4px);
+  }
+  #terminal-header {
+    font-size: 8px;
+    letter-spacing: 1.5px;
+    color: var(--cyan);
+    border-bottom: 1px solid rgba(79, 232, 255, 0.2);
+    padding-bottom: 3px;
+    display: flex;
+    justify-content: space-between;
+    font-weight: bold;
+  }
+  #terminal-logs {
+    flex: 1;
+    overflow-y: auto;
+    font-size: 9px;
+    line-height: 14px;
+    color: #8ba8b7;
+    margin-top: 4px;
+  }
+  .log-line { margin-bottom: 3px; word-break: break-all; }
+  .log-line.tool { color: #ffb74d; }
+  .log-line.agent { color: #00e676; }
+  .log-line.sys { color: var(--cyan); }
+
+  .search-dock-container {
+    position: absolute;
+    bottom: 35px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 520px;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .search-status-bar {
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    color: #8ba8b7;
+    text-transform: uppercase;
+    text-shadow: 0 0 6px rgba(79, 232, 255, 0.4);
+    height: 12px;
+  }
+  .search-dock {
+    width: 100%;
+    height: 42px;
+    background: rgba(3, 14, 26, 0.85);
+    border: 1px solid rgba(79, 232, 255, 0.4);
+    box-shadow: 0 0 15px rgba(0, 240, 255, 0.15), inset 0 0 10px rgba(0, 240, 255, 0.1);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    padding: 4px 8px;
+    gap: 6px;
+    transition: all 0.3s ease;
+  }
+
+  .dock-btn {
+    background: rgba(79, 232, 255, 0.08);
+    border: 1px solid rgba(79, 232, 255, 0.25);
+    color: var(--cyan);
+    border-radius: 4px;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.2s ease;
+  }
+  .dock-btn:hover {
+    background: rgba(79, 232, 255, 0.3);
+    color: #fff;
+    box-shadow: 0 0 8px var(--cyan);
+  }
+  .dock-btn.active {
+    background: rgba(255, 45, 85, 0.35);
+    border-color: #ff2d55;
+    color: #fff;
+    animation: micPulse 0.8s infinite alternate;
+  }
+  .dock-btn-star {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    color: #ffffff;
+    font-size: 16px;
+  }
+
+  @keyframes micPulse {
+    from { box-shadow: 0 0 4px #ff2d55; }
+    to { box-shadow: 0 0 14px #ff2d55; }
+  }
+
+  .search-input {
+    flex: 1;
+    min-width: 0;
+    height: 30px;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: #fff;
+    font-family: 'Consolas', monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    padding: 2px 6px;
+    user-select: text;
+    resize: none;
+  }
+
+  .panel-telemetry {
+    bottom: 35px;
+    left: 20px;
+    width: 215px;
+  }
+  .panel-header {
+    font-size: 9px;
+    letter-spacing: 2px;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 3px;
+    margin-bottom: 8px;
+    color: #fff;
+    display: flex;
+    justify-content: space-between;
+  }
+  .bar-row { margin-bottom: 8px; }
+  .bar-label-group {
+    display: flex;
+    justify-content: space-between;
+    font-size: 9px;
+    margin-bottom: 3px;
+  }
+  .seg-meter {
+    display: flex;
+    gap: 3px;
+    height: 8px;
+  }
+  .seg {
+    flex: 1;
+    background: rgba(79, 232, 255, 0.08);
+    border: 1px solid rgba(79, 232, 255, 0.25);
+    transition: all 0.2s ease;
+  }
+  .seg.active {
+    background: #4fe8ff !important;
+    border-color: #ffffff !important;
+    box-shadow: 0 0 8px #4fe8ff;
+  }
+
+  .panel-conditions {
+    bottom: 35px;
+    right: 20px;
+    width: 220px;
+  }
+
+  .bottom-ticker {
+    position: absolute;
+    bottom: 6px;
+    left: 0;
+    width: 100%;
+    display: flex;
+    justify-content: space-around;
+    font-size: 8px;
+    color: #557788;
+    letter-spacing: 1px;
+    z-index: 20;
+    border-top: 1px solid rgba(79, 232, 255, 0.1);
+    padding-top: 4px;
+  }
+  .ticker-item .up { color: #00e676; }
+  .ticker-item .down { color: #ff5252; }
+
+  .center-hud {
+    position: absolute;
+    top: 45%;
+    left: 50%;
+    width: 440px;
+    height: 440px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .compass-lbl {
+    position: absolute;
+    font-size: 9px;
+    font-weight: bold;
+    color: #688a99;
+  }
+  .compass-lbl.n { top: 0; left: 50%; transform: translateX(-50%); }
+  .compass-lbl.s { bottom: 0; left: 50%; transform: translateX(-50%); }
+  .compass-lbl.w { left: 0; top: 50%; transform: translateY(-50%); }
+  .compass-lbl.e { right: 0; top: 50%; transform: translateY(-50%); }
+
+  .hud-svg-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .spin-cw { animation: spinClockwise 36s linear infinite; transform-origin: center; }
+  .spin-ccw { animation: spinCounterClockwise 28s linear infinite; transform-origin: center; }
+
+  @keyframes spinClockwise { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  @keyframes spinCounterClockwise { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+
+  .hud-core {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 175px;
+    height: 175px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(79, 232, 255, 0.12) 0%, rgba(2, 10, 18, 0.95) 75%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: inset 0 0 20px rgba(79, 232, 255, 0.3), 0 0 25px rgba(79, 232, 255, 0.25);
+    text-align: center;
+    padding: 10px;
+    transition: all 0.25s ease;
+  }
+
+  /* LISTENING MODE: RED HOLOGRAM */
+  .hud-core.listening {
+    background: radial-gradient(circle, rgba(255, 42, 85, 0.35) 0%, rgba(20, 2, 8, 0.96) 80%) !important;
+    box-shadow: inset 0 0 35px var(--red-glow), 0 0 35px var(--red-glow) !important;
+    border: 2px solid #ff2a55 !important;
+    animation: corePulseRed 1.2s infinite alternate ease-in-out;
+  }
+  .hud-core.listening .core-state {
+    color: #ff6b8b !important;
+  }
+  .hud-core.listening .core-main-val {
+    color: #ffffff !important;
+    text-shadow: 0 0 14px var(--red-core) !important;
+  }
+  .hud-core.listening .core-sub {
+    color: #ff99aa !important;
+  }
+
+  @keyframes corePulseRed {
+    0% { box-shadow: inset 0 0 20px var(--red-glow), 0 0 20px rgba(255, 42, 85, 0.5); }
+    100% { box-shadow: inset 0 0 45px var(--red-glow), 0 0 45px rgba(255, 42, 85, 0.9); }
+  }
+
+  .core-state {
+    font-size: 8px;
+    letter-spacing: 2.5px;
+    color: #8ba8b7;
+    margin-bottom: 2px;
+    font-weight: bold;
+    transition: color 0.2s;
+  }
+  .core-main-val {
+    font-size: 28px;
+    font-weight: 300;
+    color: #fff;
+    letter-spacing: 2px;
+    text-shadow: 0 0 10px var(--cyan);
+    transition: all 0.2s;
+  }
+  .core-sub {
+    font-size: 7px;
+    letter-spacing: 1.5px;
+    color: #688a99;
+    margin-top: 4px;
+    transition: color 0.2s;
+  }
+
+  .waveform-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+</style>
+</head>
+<body>
+
+<div class="hud-container" id="hudContainer">
+
+  <div class="top-center-header">
+    <div class="system-title">JARVIS</div>
+    <div class="system-subtitle">JUST A RATHER VERY INTELLIGENT SYSTEM</div>
+    <div class="media-pill" id="media-pill">
+      <span>♫ SPOTIFY:</span>
+      <span id="media-title" style="color:#fff;">STANDBY / IDLE</span>
+    </div>
+  </div>
+
+  <div class="panel-box panel-system">
+    <div class="panel-row"><span class="label">MODEL</span><span class="val" style="color:#34c856;">openai/ GPT-20B/120B</span></div>
+    <div class="panel-row"><span class="label">ROUTER</span><span class="val" id="model-router">FAST-CORE</span></div>
+    <div class="panel-row"><span class="label">ACTIVE APP</span><span class="val highlight" id="active-app-lbl">DESKTOP</span></div>
+    <div class="panel-row"><span class="label">CODING MODE</span><span class="val" id="coding-status-label" style="color:#8ba8b7;">STANDBY</span></div>
+    <div class="panel-row"><span class="label">WAKE WORD</span><span class="val highlight">JARVIS</span></div>
+    <div class="panel-row"><span class="label">ACTIVE STATE</span><span class="val" id="hud-state-label" style="color:#4fe8ff;">STANDBY</span></div>
+  </div>
+
+  <div class="top-right-block">
+    <div class="clock-display" id="clock-display">--:-- <span>--</span></div>
+    <div class="date-display date-loc" id="date-display">CALCULATING...</div>
+    <div class="date-loc" id="loc-display">CALCULATING...</div>
+  </div>
+
+  <div id="terminal-drawer">
+    <div id="terminal-header">
+      <span>AI TELEMETRY STREAM</span>
+      <span style="cursor:pointer;" onclick="clearLogs()">CLR</span>
+    </div>
+    <div id="terminal-logs">
+      <div class="log-line sys">[SYSTEM]: Telemetry engine initialized.</div>
+    </div>
+  </div>
+
+  <div class="center-hud">
+    <span class="compass-lbl n">N</span>
+    <span class="compass-lbl s">S</span>
+    <span class="compass-lbl w">W</span>
+    <span class="compass-lbl e">E</span>
+
+    <svg class="hud-svg-layer" viewBox="0 0 440 440">
+      <circle cx="220" cy="220" r="185" fill="none" stroke="rgba(79, 232, 255, 0.25)" stroke-width="1.5" stroke-dasharray="1 6" id="svgOuterRing"/>
+      <g class="spin-cw">
+        <circle id="svgSpinRing1" cx="220" cy="220" r="172" fill="none" stroke="#4fe8ff" stroke-width="3" stroke-dasharray="140 30 60 50 200 40" stroke-linecap="round"/>
+      </g>
+      <g class="spin-ccw">
+        <circle id="svgSpinRing2" cx="220" cy="220" r="148" fill="none" stroke="#4fe8ff" stroke-width="4" stroke-dasharray="18 12 60 15 35 15"/>
+      </g>
+    </svg>
+
+    <svg class="waveform-svg" id="radialWaveSvg" viewBox="0 0 440 440"></svg>
+
+    <div class="hud-core" id="reactorCore">
+      <div id="core-default-display">
+        <div class="core-state" id="coreState">STANDBY</div>
+        <div class="core-main-val" id="coreVal">ONLINE</div>
+        <div class="core-sub" id="coreSub">READY FOR INPUT</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="search-dock-container">
+    <div class="search-status-bar" id="dock-status">AI CONSOLE READY</div>
+    <div class="search-dock" id="searchDock">
+      <button class="dock-btn dock-btn-star" id="btn-coding-mode" title="Toggle Coding Mode">★</button>
+      <button class="dock-btn" id="btn-upload-image" title="Analyze Image">🖼️</button>
+      <button class="dock-btn" id="btn-upload-file" title="Read File">📎</button>
+      <button class="dock-btn" id="btn-mic" title="Voice Input">🎙️</button>
+      <textarea id="dock-input" class="search-input" rows="1" placeholder="Ask JARVIS, search, or click ★ for Coding Mode..." autocomplete="off"></textarea>
+      <button class="dock-btn" id="btn-send" style="color:#00e676;" title="Execute Protocol">➔</button>
+    </div>
+  </div>
+
+  <div class="panel-box panel-telemetry">
+    <div class="panel-header">REALTIME TELEMETRY</div>
+    <div class="bar-row">
+      <div class="bar-label-group"><span style="color:#8ba8b7;">PROCESSOR</span><span id="cpu-num" style="color:#fff;">22%</span></div>
+      <div class="seg-meter" id="cpu-meter"></div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-label-group"><span style="color:#8ba8b7;">MEMORY</span><span id="ram-num" style="color:#fff;">54%</span></div>
+      <div class="seg-meter" id="ram-meter"></div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-label-group"><span style="color:#8ba8b7;">BATTERY / PWR</span><span id="bat-num" style="color:#fff;">100%</span></div>
+      <div class="seg-meter" id="bat-meter"></div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-label-group"><span style="color:#8ba8b7;">NETWORK</span><span id="net-num" style="color:#4fe8ff;">0.0 KB/s</span></div>
+      <div class="seg-meter" id="net-meter"></div>
+    </div>
+  </div>
+
+  <div class="panel-box panel-conditions">
+    <div class="panel-header" style="text-align: right;">LOCAL CONDITIONS</div>
+    <div class="panel-row"><span class="label">TEMP</span><span class="val" id="cond-temp">--°C</span></div>
+    <div class="panel-row"><span class="label">FEELS LIKE</span><span class="val" id="cond-feels">--°C</span></div>
+    <div class="panel-row"><span class="label">SKY</span><span class="val" id="cond-sky">UPDATING</span></div>
+    <div class="panel-row"><span class="label">AIR (AQI)</span><span class="val" id="cond-air">UPDATING</span></div>
+    <div class="panel-row"><span class="label">STATUS</span><span class="val highlight" id="cond-status">IDLE</span></div>
+    <div class="panel-row"><span class="label">VOLUME</span><span class="val" id="cond-volume">--%</span></div>
+  </div>
+
+  <div class="bottom-ticker" id="liveTickerRow">
+    <div class="ticker-item">LIVE TELEMETRY: CONNECTING SENSORS...</div>
+  </div>
+
+</div>
+
+<script>
+  let pythonBridge = null;
+  let isCodingMode = false;
+  let isMiniModeActive = false;
+  let audioEnergyLevel = 0;
+  let isDragging = false;
+  let chatHistory = [];
+
+  new QWebChannel(qt.webChannelTransport, function (channel) {
+    pythonBridge = channel.objects.pyBridge;
+    setTimeout(() => {
+      if (pythonBridge && pythonBridge.fetchChatHistory) {
+        pythonBridge.fetchChatHistory();
+      }
+    }, 250);
+  });
+
+  const reactorCore = document.getElementById('reactorCore');
+
+  reactorCore.addEventListener('dblclick', function(e) {
+    e.stopPropagation();
+    if (isMiniModeActive && pythonBridge) {
+      pythonBridge.requestToggleMiniMode();
+    }
+  });
+
+  reactorCore.addEventListener('mousedown', function(e) {
+    if (isMiniModeActive && e.button === 0) {
+      isDragging = true;
+      if (pythonBridge) pythonBridge.onDragStart(e.screenX, e.screenY);
+      e.preventDefault();
+    }
+  });
+
+  window.addEventListener('mousemove', function(e) {
+    if (isDragging && isMiniModeActive) {
+      if (pythonBridge) pythonBridge.onDragMove(e.screenX, e.screenY);
+    }
+  });
+
+  window.addEventListener('mouseup', function(e) {
+    if (isDragging) {
+      isDragging = false;
+      if (pythonBridge) pythonBridge.onDragEnd();
+    }
+  });
+
+  function logToTerminal(msg, category) {
+    const term = document.getElementById('terminal-logs');
+    if (!term) return;
+    const line = document.createElement('div');
+    line.className = 'log-line ' + (category || 'sys');
+    line.innerText = msg;
+    term.appendChild(line);
+    term.scrollTop = term.scrollHeight;
+  }
+  window.appendTerminalLog = logToTerminal;
+
+  function clearLogs() {
+    const term = document.getElementById('terminal-logs');
+    if (term) term.innerHTML = '<div class="log-line sys">[TERMINAL CLEARED]</div>';
+  }
+
+  window.updateChatHistoryUI = function(items) {
+    chatHistory = items || [];
+    renderChatList();
+  };
+
+  function renderChatList() {
+    const container = document.getElementById('chatListContainer');
+    if (!container) return;
+    container.innerHTML = '';
+
+    chatHistory.forEach(item => {
+      const el = document.createElement('div');
+      el.className = 'chat-item' + (item.pinned ? ' pinned' : '');
+      el.innerHTML = `
+        <span class="chat-item-text" title="${item.content}">[${item.role === 'user' ? 'U' : 'J'}] ${item.content}</span>
+        <div class="chat-actions">
+          <button class="chat-btn-action pin ${item.pinned ? 'active' : ''}" onclick="togglePinChat(${item.id})">★</button>
+          <button class="chat-btn-action" onclick="deleteChat(${item.id})">✕</button>
+        </div>
+      `;
+      container.appendChild(el);
+    });
+  }
+
+  function togglePinChat(id) {
+    if (pythonBridge) pythonBridge.toggleChatPin(id);
+  }
+
+  function deleteChat(id) {
+    if (pythonBridge) pythonBridge.deleteChatEntry(id);
+  }
+
+  function clearAllChat() {
+    if (pythonBridge) pythonBridge.clearAllChats();
+  }
+
+  window.toggleMiniMode = function(isMini) {
+    isMiniModeActive = isMini;
+    document.body.classList.toggle('mini-mode', isMini);
+  };
+
+  window.setAudioEnergy = function(energy) {
+    audioEnergyLevel = Math.min(100, Math.max(0, Number(energy) || 0));
+  };
+
+  const btnCoding = document.getElementById('btn-coding-mode');
+  const searchDock = document.getElementById('searchDock');
+  const hudContainer = document.getElementById('hudContainer');
+  const codingLabel = document.getElementById('coding-status-label');
+  const dockInput = document.getElementById('dock-input');
+
+  btnCoding.addEventListener('click', function () {
+    isCodingMode = !isCodingMode;
+    btnCoding.classList.toggle('active', isCodingMode);
+    searchDock.classList.toggle('coding-mode', isCodingMode);
+    hudContainer.classList.toggle('coding-active', isCodingMode);
+
+    if (isCodingMode) {
+      codingLabel.innerText = 'ENABLED';
+      codingLabel.style.color = '#ffffff';
+      dockInput.placeholder = 'CODING MODE: Paste code; press Ctrl+Enter to analyze...';
+      document.getElementById('dock-status').innerText = "CODING & COMPILER ACTIVE";
+      window.setHUDState('CODING');
+    } else {
+      codingLabel.innerText = 'STANDBY';
+      codingLabel.style.color = '#8ba8b7';
+      dockInput.placeholder = 'Ask JARVIS, search, or click ★ for Coding Mode...';
+      document.getElementById('dock-status').innerText = "AI CONSOLE READY";
+      window.setHUDState('STANDBY');
+    }
+    if (pythonBridge) pythonBridge.setCodingModeState(isCodingMode);
+  });
+
+  function submitQuery() {
+    const input = document.getElementById('dock-input');
+    const text = input.value.trim();
+    if (!text) return;
+    logToTerminal(`[USER]: ${text}`, 'sys');
+    if (pythonBridge) pythonBridge.handleUserTextQuery(text, isCodingMode);
+    input.value = "";
+  }
+
+  document.getElementById('btn-send').addEventListener('click', submitQuery);
+  document.getElementById('dock-input').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && (isCodingMode ? e.ctrlKey : !e.shiftKey)) {
+      e.preventDefault();
+      submitQuery();
+    }
+  });
+
+  document.getElementById('btn-upload-image').addEventListener('click', () => {
+    if (pythonBridge) pythonBridge.openImageDialog(isCodingMode);
+  });
+  document.getElementById('btn-upload-file').addEventListener('click', () => {
+    if (pythonBridge) pythonBridge.openDocumentDialog(isCodingMode);
+  });
+  document.getElementById('btn-mic').addEventListener('click', () => {
+    if (pythonBridge) pythonBridge.triggerMicInput(isCodingMode);
+  });
+
+  function buildSegments(containerId, count) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    el.innerHTML = '';
+    for (let i = 0; i < count; i++) {
+      const seg = document.createElement('div');
+      seg.className = 'seg';
+      el.appendChild(seg);
+    }
+  }
+  buildSegments('cpu-meter', 16);
+  buildSegments('ram-meter', 16);
+  buildSegments('bat-meter', 16);
+  buildSegments('net-meter', 16);
+
+  function setMeterValue(containerId, pct) {
+    const meter = document.getElementById(containerId);
+    if (!meter) return;
+    const segs = meter.querySelectorAll('.seg');
+    const safePct = Math.max(0, Math.min(100, Number(pct) || 0));
+    const activeCount = Math.round((safePct / 100) * segs.length);
+    segs.forEach((s, idx) => s.classList.toggle('active', idx < activeCount));
+  }
+
+  const radialSvg = document.getElementById('radialWaveSvg');
+  const numBars = 84;
+  const cx = 220, cy = 220, rBase = 96;
+  const waveBars = [];
+
+  for (let i = 0; i < numBars; i++) {
+    const angle = (i / numBars) * 2 * Math.PI;
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', cx + Math.cos(angle) * rBase);
+    line.setAttribute('y1', cy + Math.sin(angle) * rBase);
+    line.setAttribute('x2', cx + Math.cos(angle) * (rBase + 6));
+    line.setAttribute('y2', cy + Math.sin(angle) * (rBase + 6));
+    line.setAttribute('stroke', 'rgba(79, 232, 255, 0.45)');
+    line.setAttribute('stroke-width', '1.5');
+    radialSvg.appendChild(line);
+    waveBars.push({ line, angle });
+  }
+
+  let currentVisualState = 'STANDBY';
+  let waveTick = 0;
+
+  function renderWaveform() {
+    waveTick += 0.08;
+    const dynamicBoost = (audioEnergyLevel / 100) * 18;
+    const isListening = (currentVisualState === 'LISTENING');
+
+    waveBars.forEach((bar, idx) => {
+      let barLen = 5 + dynamicBoost;
+      if (isListening) {
+        barLen = 8 + Math.sin(waveTick * 2.5 + idx * 0.3) * 7 + dynamicBoost;
+        bar.line.setAttribute('stroke', '#ff2a55');
+      } else if (currentVisualState === 'THINKING') {
+        barLen = 8 + Math.cos(waveTick * 4 + idx * 0.5) * 8;
+        bar.line.setAttribute('stroke', '#ffb74d');
+      } else if (currentVisualState === 'SPEAKING') {
+        barLen = 8 + Math.abs(Math.sin(waveTick * 3 + idx * 0.4)) * 14 + dynamicBoost;
+        bar.line.setAttribute('stroke', '#00e676');
+      } else if (currentVisualState === 'CODING') {
+        barLen = 6 + Math.sin(waveTick * 3 + idx * 0.6) * 7;
+        bar.line.setAttribute('stroke', '#ffffff');
+      } else {
+        barLen = 4 + Math.sin(waveTick + idx * 0.2) * 2;
+        bar.line.setAttribute('stroke', 'rgba(79, 232, 255, 0.45)');
+      }
+      bar.line.setAttribute('x2', cx + Math.cos(bar.angle) * (rBase + barLen));
+      bar.line.setAttribute('y2', cy + Math.sin(bar.angle) * (rBase + barLen));
+    });
+    requestAnimationFrame(renderWaveform);
+  }
+  requestAnimationFrame(renderWaveform);
+
+  function updateClock() {
+    const now = new Date();
+    let hours = now.getHours();
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12 || 12;
+    const mins = String(now.getMinutes()).padStart(2, '0');
+    document.getElementById('clock-display').innerHTML = `${hours}:${mins} <span>${ampm}</span>`;
+    const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+    document.getElementById('date-display').innerText = now.toLocaleDateString('en-US', options).toUpperCase();
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  window.setHUDState = function(stateStr) {
+    const core = document.getElementById('reactorCore');
+    const stateLabel = document.getElementById('coreState');
+    const hudStateLabel = document.getElementById('hud-state-label');
+    const condStatus = document.getElementById('cond-status');
+    const micBtn = document.getElementById('btn-mic');
+    const spinRing1 = document.getElementById('svgSpinRing1');
+    const spinRing2 = document.getElementById('svgSpinRing2');
+
+    currentVisualState = (stateStr || 'STANDBY').toUpperCase();
+    core.className = 'hud-core ' + currentVisualState.toLowerCase();
+    stateLabel.innerText = currentVisualState;
+    if (hudStateLabel) hudStateLabel.innerText = currentVisualState;
+    if (condStatus) condStatus.innerText = currentVisualState;
+
+    if (currentVisualState === 'LISTENING') {
+      document.getElementById('coreVal').innerText = 'EARS ON';
+      document.getElementById('coreSub').innerText = 'NEURAL RECOGNITION';
+      micBtn.classList.add('active');
+      if (spinRing1) spinRing1.setAttribute('stroke', '#ff2a55');
+      if (spinRing2) spinRing2.setAttribute('stroke', '#ff2a55');
+    } else if (currentVisualState === 'THINKING') {
+      document.getElementById('coreVal').innerText = 'REASONING';
+      document.getElementById('coreSub').innerText = 'PROCESSING PROTOCOLS';
+      micBtn.classList.remove('active');
+      if (spinRing1) spinRing1.setAttribute('stroke', '#ffb74d');
+      if (spinRing2) spinRing2.setAttribute('stroke', '#ffb74d');
+    } else if (currentVisualState === 'SPEAKING') {
+      document.getElementById('coreVal').innerText = 'VOCALIZING';
+      document.getElementById('coreSub').innerText = 'AUDIO BUFFER ACTIVE';
+      micBtn.classList.remove('active');
+      if (spinRing1) spinRing1.setAttribute('stroke', '#00e676');
+      if (spinRing2) spinRing2.setAttribute('stroke', '#00e676');
+    } else if (currentVisualState === 'CODING') {
+      document.getElementById('coreVal').innerText = 'DEV MODE';
+      document.getElementById('coreSub').innerText = 'COMPILER READY';
+      micBtn.classList.remove('active');
+      if (spinRing1) spinRing1.setAttribute('stroke', '#ffffff');
+      if (spinRing2) spinRing2.setAttribute('stroke', '#ffffff');
+    } else {
+      document.getElementById('coreVal').innerText = 'ONLINE';
+      document.getElementById('coreSub').innerText = 'AWAITING WAKE WORD';
+      micBtn.classList.remove('active');
+      if (spinRing1) spinRing1.setAttribute('stroke', '#4fe8ff');
+      if (spinRing2) spinRing2.setAttribute('stroke', '#4fe8ff');
+    }
+  };
+
+  window.updateHUD = function(data) {
+    if (!data) return;
+    if (data.cpu !== undefined) {
+      document.getElementById('cpu-num').innerText = data.cpu + '%';
+      setMeterValue('cpu-meter', data.cpu);
+    }
+    if (data.ram !== undefined) {
+      document.getElementById('ram-num').innerText = data.ram + '%';
+      setMeterValue('ram-meter', data.ram);
+    }
+    if (data.battery !== undefined) {
+      document.getElementById('bat-num').innerText = data.battery + '%' + (data.power ? ' / ' + data.power : '');
+      setMeterValue('bat-meter', data.battery);
+    }
+    if (data.net_speed !== undefined) {
+      document.getElementById('net-num').innerText = data.net_speed;
+      setMeterValue('net-meter', Math.min(100, (parseFloat(data.net_speed) || 5) * 8));
+    }
+    if (data.temp !== undefined) document.getElementById('cond-temp').innerText = data.temp;
+    if (data.feels_like !== undefined) document.getElementById('cond-feels').innerText = data.feels_like;
+    if (data.sky !== undefined) document.getElementById('cond-sky').innerText = data.sky;
+    if (data.air !== undefined) document.getElementById('cond-air').innerText = data.air;
+    if (data.volume !== undefined) document.getElementById('cond-volume').innerText = data.volume + '%';
+    if (data.location !== undefined) document.getElementById('loc-display').innerText = data.location;
+    if (data.model_router) document.getElementById('model-router').innerText = data.model_router;
+    if (data.active_app) document.getElementById('active-app-lbl').innerText = data.active_app.slice(0, 14);
+    if (data.spotify_track) document.getElementById('media-title').innerText = data.spotify_track;
+
+    if (data.tickers && Array.isArray(data.tickers)) {
+      const tickerRow = document.getElementById('liveTickerRow');
+      tickerRow.innerHTML = data.tickers.map(t =>
+        `<div class="ticker-item">${t.sym} ${t.price} <span class="${t.change >= 0 ? 'up':'down'}">${t.change >= 0 ? '▲':'▼'} ${Math.abs(t.change)}%</span></div>`
+      ).join('');
+    }
+  };
+</script>
+</body>
+</html>
