@@ -59,7 +59,7 @@ except Exception:
     pass
 
 # ---------------- CONFIGURATION ----------------
-GROQ_API_KEY = os.getenv("GROQ_API_KEY") or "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"
+GROQ_API_KEY = os.getenv("GROQ_API_KEY") or "PASTE YOUR GROQ API KEY HERE"
 groq_client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
 
 def get_groq_client() -> Groq:
